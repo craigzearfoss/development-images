@@ -1,0 +1,61 @@
+create a bucket
+	aws s3 mb s3://czearfoss-a-cli-demo --region us-east-1
+
+list files in a bucket: 
+	aws s3 ls s3://czearfoss-a-cli-demo
+
+list files a and directories in a bucket recursively: 
+	aws s3 ls --recursive
+
+upload a file to a bucket
+	aws s3 cp document2-1.docx s3://czearfoss-a-cli-demo
+
+upload a file to a bucket
+	aws s3 cp document2-1.docx s3://czearfoss-a-cli-demo
+
+upload to a bucket and rename
+	aws s3 cp document2-1.docx s3://czearfoss-a-cli-demo/newname.docx
+
+upload files and directories recursiveliy to a bucket
+	aws s3 cp . s3://czearfoss-a-cli-demo --recursive
+		- "." indicates the current directory
+
+upload files to a subfolder in a bucket
+	aws s3 cp s3://czearfoss-a-cli-demo
+
+download a file
+	aws s3 cp s3://czearfoss-a-cli-demo/newname.docx C:\Users\craig\Downloads\downloadedfile.txt
+		- You can also rename the file or put it in a different directory (that can be created).
+download recursively
+	aws s3 cp s3://czearfoss-a-cli-demo C:\Users\craig\Downloads\downloadall --recursive
+
+copy files form one bucket to another
+	aws s3 cp s3://czearfoss-a-cli-demo s3://czearfoss-a-cli-demo-copy --recursive
+		- You can copy from one region to another.
+
+move files form one bucket to another
+	aws s3 mv s3://czearfoss-a-cli-demo s3://czearfoss-a-cli-demo-moved --recursive
+		- You can copy from one region to another.
+
+remove a bucket
+	aws rb s3://czearfoss-a-cli-demo-copy
+	aws rb s3://czearfoss-a-cli-demo-moved
+		-- Must be run on an empty bucket or use the--force option.
+remove a single file
+	aws rm s3://czearfoss-a-cli-demo-copy/FileOne.txt
+
+
+delete an entire folder and all of its contents
+	aws s3 rm s3:///czearfoss-a-cli-demo-copy/images --recursive
+
+synchronizing files
+	aws s3 sync . s3://sync-bucket-east-1
+		- Won't delete file unless you use the --delete option.
+		- Can be used to sync between Amazon regions.
+		- Options:
+			--exclude
+				Example: --exclude "*.docx"
+			--include
+			Example: --exclude "*" --include "*.docx"
+				Note that options are process from left to right. Without the
+                                --exclude everything would have been included.

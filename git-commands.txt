@@ -1,0 +1,89 @@
+﻿git commands
+------------
+
+git clone https://craigzearfoss@bitbucket.org/myproject/myrepo.git
+
+git config --global user.name "Craig Zearfoss"
+git config --global user.email "craigzearfoss@yahoo.com"
+
+git status
+	- gives you the current status if all three states - working, local, remote
+
+git add <filename_or_directory>
+git add .          (adds all files in the working directory)
+
+git commit -m "Commit message"
+
+git push origin master
+
+git clean -f
+	- cleans all the files that are present in your working directory (doesn't touch any files in staging(
+	- or you could just manually delete untracked files
+
+git log
+	- give you a history of commits
+
+git reflog
+	- tells you everything that happened in your local repository
+
+git branch
+	-shows what branch you arecurrently on
+
+get checkout -b feature/profile
+		or
+	get checkout -b feature/profile master
+
+git config credential.username "Anishka"
+	- change credential for current user
+
+git reset
+	- gets all changes moved from staging to working directory (undoes an "add")
+
+git reset --soft HEAD~1
+	- undo commit(s)
+	- HEAD points to the latest commit
+	- 1 is the number of commits to remove
+	- does not remove any changes to the code. Do that with a hard reset
+
+Mixed and soft - data is NOT lost.
+
+git reset --hard HEAD~1
+	- reverts commits and all changes permanently gone
+
+git reset --soft HEAD 92ce7c3654...
+	- directly go to a commit using the hash index
+
+Mend.io
+
+pomegranate
+lemon juice
+mustard seeds
+mustard seeds - yellow
+caraway - ground
+cardamom - green pod
+cardamon seeds
+baharat
+ras el hanout
+shawarma spice seasoning
+chocolate chips
+milk - cashew
+
+or baharat, ras el hanout, shawarma spice blend, or smoked paprika, Or use more of any of these, to taste
+
+
+allspice=Jamaica pepper|myrtle pepper|pimenta|pimento
+asafoetida=hing
+adzuki bean=azuki bean|aduki bean|red bean|red mung bean
+beetroot=beet
+bok choy=pak choi|pok choi
+crushed red pepper=red pepper flakes|chilli flakes
+cilantro=coriander leaves
+cornstarch=corn starch|cornflour
+doubanjiang=douban|toban-djan|broad bean chili sauce|fermented chili bean paste
+scallion=green onion|spring onion
+gochugaru=Korean chili powder
+gochujang=red chili paste
+green bean=French bean|string bean|snap bean
+kefir=kephir|kefier
+kombu=konbu
+red lentil=masoor da

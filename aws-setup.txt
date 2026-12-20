@@ -1,0 +1,519 @@
+Create a VPC
+-------------
+	https://www.youtube.com/watch?v=ApGz8tpNLgo&t=13s
+1. Go into VPC
+2. Select Your VPCs on the left
+3. Select Create VPC button
+4. Select VPC and more
+5. Name: cdz  ("-vpc" will automatically be appended to the name)
+6. IPv4 CIDR block - change the first number instead of just using the default because
+       everyone uses the default. Use someithing like 15.0.0.0/20.
+7. Select 2 availability zones.
+      - You can select which ones in the dropdowns.
+8. Leave number of public subnets and Number of private subnets both at 2.
+9. Don't bother changing subnet CIDR blocks.
+10. Don't select NAT gateways. This allows resources in private subnets to 
+         initiate outgoing calls to the public internet. This costs $$$.
+11. VPC endpoints is a private back channel so you don't need to go out though the 
+         public subnet. All traffic stays in the AWS network. (I belive there is no
+         charge for the S3 gateway.
+
+My subnets did not have internet access
+? below
+12. Select a VPC
+10. Select all availability zone
+11. Select default security group
+12. Select a target group. If you need to create one:
+		Select Instance
+		Name: craigzearfoss-route53-tg
+		Keep the rest of the defaults and click Next
+
+----------------------------------------------------------------------------------------------------
+Point GoDaddy to your AWS VPC
+	https://www.youtube.com/watch?v=uf785CkJ4UE&t=12s
+1. Go to Route 53 select Create Hosted Zone.
+2. Enter domain name and selected Public hosted zone. Click Create hosted zone button.
+3. Change the TTL for the NS record by selecting the row and clicking the top right 
+      Edit record button at the top right. Change it to something like 1 minute for testing.
+4. Go toDaddy => My Products => Domain (left menu) => DNS => Nameservers.
+5. Copy all the NS servers from AWS to GoDaddy. (Don't include the trailing period.)
+
+----------------------------------------------------------------------------------------------------
+Create Load Balance and test route functionality of GoDaddy to Route 53.
+1. Go to EC2 and select Load Balancers from the left menu and then click on
+        the Create loadbalancer button.
+2. Select Application Load Balancer and click the Create button.
+3. Enter Load balancer like:
+        a. name: craigzearfoss-route53
+		b. Internet-facing
+		c. IPv4
+        d. Select default VPC (or the the one you just created).
+        e. Select all availability zones.
+        e. Keep the default security group.
+        f. For listeners and routing.
+              - Keep HTTP on Port 80
+              - Click on "create target group"
+                   - Select Instance
+                   - Add a name like craigzearfoss-route53-tg
+                   - Keep HTTP and Port 80, IPv4 and the rest of the defaults
+                   - Click Next button
+                   - Click Creat button
+               - Refresh the target group select list and select the target group you just created
+        g. Keep the rest of the defaults and click the Create load balancer button
+4. Check to make sure the load balancer is accessible over the internet.
+        a. Click on the Security tab in the middle of the page and click on the security group.
+        b. There are no inbound rules so select on the Edit inbound rules button.
+        c. Click on the Add rule and select HTTP and source Anywhere-IPv4.
+        d. Click on Save rules.
+        e. From the Loabd balancer page copy the DNS name and paste into the browser to test.
+        f. If it didn't work click on Listeners and rules, select HTTP:80 and Manage rules => Edit rules.
+        g. Select the default rule and Edit rule.
+               You can select Return fixed response, set Response code to 200, and add a Response body
+               Then test. It may take a little while to propagate.
+5. Go to Route 53 and Click on hosted zone and the one the route that you just created.
+6. Click on the Create record button and select:
+        a. Record type A
+        b. Toggle the alias button
+        c. Select Route traffic to Alias to Application and Classic Load Balancer
+        d. Select the region where you created the load balancer.
+        e. Select the load balancer you created.
+        f. Click on create records.
+
+-----------------------------------------------------------------------------------------
+Create EC2 instance
+1. Select Ubuntu
+2. Enter the instance name (usually the domain name)
+3. Selec the Applications and OS server (Ubuntu)
+      - This will set the Amazon Machine Image (AMI)
+4. Select the instance - use t2.micro for development because it is cheap
+3. Create a key pair or select a current one. Name is something like craigzearfoss_key
+4. Edit Network settings
+	  - Set Auto-assign public IP to enable
+      - Click on Create security group (unless you already have one)
+      - Select Allow HTTP traffic from the internet if you are creating a web server
+---------------------------------------------------------------------------------------------------
+AWS SSL Certificate
+1. Go to AWS Certificate Manager and click on Request certificate
+2. Make sure Request a public certificate is selected and click on next
+3. Enter the Domain names like *.craigzearfoss.com
+4. On Validation method select DNS validation.
+5. For Key algorithm keep RSA 2048 selected because it is the most commonly used.
+6. We need to add a CNAME record.
+       a. Go to Route 53 and click on the Hosted Zones and the select the appropiate zone.
+       b. Select the Create button and we will use the Quick create panel.
+       c. Copy the CNAAME recordd from the Certificate page and paste into the Record name
+          field. (Remove the .craigzearfoss.com because that is already provided.)
+       d. For Record type select CNAME.
+       e. Copy the CNAME value from the Certificate field to the Value box.
+       f. Keep the rest of the defaults and click on the Create records button.
+       g. Click on the Status button at the top right. If the status says INSYNC it has propagated.
+7. Go back to the Certificates panel. We need the Status to be Issued to proceed.
+
+---------------------------------------------------------------------------------------------------
+Setting up LEMP server
+
+---------------------------------------------------
+Installing Nginx
+sudo apt update
+sudo apt install nginx
+sudo systemctl status nginx
+
+---------------------------------------------------
+Installing MySQL
+sudo apt install mysql-server
+sudo mysql_secure_installation
+sudo mysql
+ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'Password.1';
+CREATE DATABASE test_db;
+CREATE USER 'testuser'@'localhost' IDENTIFIED BY 'Password.1';
+GRANT ALL PRIVILEGES ON test_db.* TO 'testuser'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+
+---------------------------------------------------
+Installing PHP
+sudo apt install php-fpm php-mysql
+sudo nano /var/www/info.php
+<?php
+phpinfo();
+?>
+http://<ec2-instance-public-ip>/info.php
+remove info.php
+
+sudo mkdir /var/www/projectLEMP
+sudo chown -R $USER:$USER /var/www/projectLEMP
+
+sudo apt install software-properties-common
+sudo add-apt-repository ppa:ondrej/php
+sudo apt update
+sudo apt install php8.3
+sudo apt install php8.3-cli php8.3-mysql php8.3-fpm php8.3-gd php8.3-mbstring php8.3-xml php8.3-curl
+php -v
+To set the default php version
+	sudo update-alternatives --set php /usr/bin/php<version>
+
+sudo mkdir /var/www/craigzearfoss.com
+sudo chown -R $USER:$USER /var/www/your_domain
+sudo nano /etc/nginx/sites-available/your_domain
+
+server {
+    listen 80;
+    server_name your_domain www.your_domain;
+    root /var/www/your_domain;
+
+    index index.html index.htm index.php;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/var/run/php/php7.4-fpm.sock;
+     }
+
+    location ~ /\.ht {
+        deny all;
+    }
+
+}
+
+sudo ln -s /etc/nginx/sites-available/your_domain /etc/nginx/sites-enabled/
+sudo unlink /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx
+
+nano /var/www/your_domain/index.html
+
+installing composer
+----------------------
+sudo apt update
+sudo apt install php-cli unzip curl
+cd ~
+curl -sS https://getcomposer.org/installer -o /tmp/composer-setup.php
+HASH=`curl -sS https://composer.github.io/installer.sig`
+php -r "if (hash_file('SHA384', '/tmp/composer-setup.php') === '$HASH') { echo 'Installer verified'; } else { echo 'Installer corrupt'; unlink('composer-setup.php'); } echo PHP_EOL;"
+sudo php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+composer --version
+
+install git
+-----------
+sudo apt update
+sudo apt install git
+git --version
+git config --global user.name "Craig Zearfoss"
+git config --global user.email "craigzearfoss@yahoo.com"
+
+sudo apt install composer
+
+cloning github repo
+sudo git clone https://github.com/craigzearfoss/portfolio.git demo.craigzearfoss.com
+sudo chown -R ubuntu:ubuntu demo.craigzearfoss.com/
+
+sudo apt install net-tools
+sudo apt install whois
+
+sudo apt get update
+sudo apt-get install php-xml
+composer require laravel/pint ^1.13
+
+composer update
+
+cd your-app
+sudo apt install npm
+sudoi npm install
+sudo npm run build
+sudo npm install bulma
+
+sudo nano /etc/nginx/sites-available/your-app.conf
+server {
+    listen 80;
+    listen [::]:80;
+    server_name craigzearfoss.com;
+    root /var/www/your-app/public;
+
+    add_header X-Frame-Options "SAMEORIGIN";
+    add_header X-Content-Type-Options "nosniff";
+
+    index index.php;
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/var/run/php/php-fpm.sock; # Adjust if your PHP-FPM socket path is different
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
+    error_pag
+
+}
+
+
+sudo rm /etc/nginx/sites-enabled/default
+
+
+install SSL cert
+----------------------
+sudo apt install certbot python3-certbot-nginx -y
+sudo certbot --nginx -d craigzearfoss_domain.com
+
+
+sudo ln -s /etc/nginx/sites-available/your-app.conf /etc/nginx/sites-enabled/
+sudo systemctl restart nginx
+sudo /etc/init.d/nginx restart
+
+.conf file with cert
+--------------------------
+server {
+    server_name craigzearfoss.com;
+    root /var/www/craigzearfoss.com/public;
+
+    add_header X-Frame-Options "SAMEORIGIN";
+    add_header X-Content-Type-Options "nosniff";
+
+    index index.php;
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/var/run/php/php-fpm.sock; # Adjust if your PHP-FPM socket path is different
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+
+    listen [::]:443 ssl ipv6only=on; # managed by Certbot
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/craigzearfoss.com/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/craigzearfoss.com/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+
+}
+
+server {
+    if ($host = craigzearfoss.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+
+    listen 80;
+    listen [::]:80;
+    server_name craigzearfoss.com;
+
+    return 404; # managed by Certbot
+}
+
+
+
+
+
+
+
+server {
+    listen 80;
+    server_name your-domain.com; # Replace with your domain or EC2 public IP
+    root /var/www/html/your-app/public; # Path to your Laravel public directory
+
+    add_header X-Frame-Options "SAMEORIGIN";
+    add_header X-Content-Type-Options "nosniff";
+
+    index index.php;
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/var/run/php/php8.1-fpm.sock; # Adjust PHP version if needed
+    }
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
+    error_page 404 /index.php;
+}
+
+
+------------------------------------
+        server {
+            listen 80;
+            server_name craigzearfoss.com www.craigzeafoss.com;
+
+            return 301 https://$server_name$request_uri;
+        }
+
+        server {
+            listen 443 ssl;
+            server_name craigzearfoss.com www.craigzearfoss.com;
+
+            ssl_certificate /etc/nginx/ssl/certificate.crt; # Path to your SSL certificate
+            ssl_certificate_key /etc/nginx/ssl/private.key; # Path to your SSL private key
+            ssl_protocols TLSv1.2 TLSv1.3;
+            ssl_ciphers HIGH:!aNULL:!MD5;
+
+            location / {
+                # Your application's root directory or proxy pass configuration
+                root /var/www/caigzearfoss.com/public;
+                index index.html index.htm;
+
+                # Or, if proxying to an application:
+                # proxy_pass http://localhost:PORT_OF_YOUR_APP;
+                # proxy_set_header Host $host;
+                # proxy_set_header X-Real-IP $remote_addr;
+                # proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                # proxy_set_header X-Forwarded-Proto $scheme;
+            }
+        }
+
+
+sudo ln -s /etc/nginx/sites-available/your-app.conf /etc/nginx/sites-enabled/
+sudo systemctl restart nginx
+
+
+
+ssh -i ~/Downloads/craigzearfoss_key.pem ubuntu@3.143.143.208
+scp -i ~/Downloads/craigzearfoss_key.pem _.craigzearfoss.com/private.key  ubuntu@3.143.143.208:/tmp/private.key
+
+
+
+
+
+chmod 400 craigzearfoss_key.pem
+ssh -i ~/Downloads/craigzearfoss_key.pem ubuntu@44.201.172.35
+
+# Update packages
+sudo apt update -y
+
+# Install Nginx
+sudo apt install nginx -y
+
+# Start and enable Nginx
+sudo systemctl start nginx
+sudo systemctl enable nginx
+
+#Install MySQL/MariaDB
+sudo apt install mysql-server -y
+
+#Start and enable the database service.
+
+#Run the secure installation script to set a root password and secure the installation:
+sudo mysql_secure_installation
+
+#Install PHP and PHP-FPM
+sudo apt install php-fpm php-mysql php-cli -y
+
+#Start and enable PHP-FPM ????
+sudo systemctl start php-fpm
+sudo systemctl enable php-fpm
+
+---------------------------------------------------------------
+#Install git
+sudo apt update
+sudo apt install git
+git --version
+git config --global user.name "Craig Zearfoss"
+git config --global user.email "craigzearfoss@gmail.com"
+
+---------------------------------------------------------------
+#Install composer
+sudo apt update
+
+#Install PHP, php-cli, unzip, and curl
+sudo apt install php-cli unzip curl
+
+#Download the installer script using curl.
+curl -sS https://getcomposer.org/installer -o /tmp/composer-setup.php
+
+#Verify the installer
+HASH=`curl -sS https://composer.github.io/installer.sig`
+php -r "if (hash_file('SHA384', '/tmp/composer-setup.php') === '$HASH') { echo 'Installer verified'; } else { echo 'Installer corrupt'; unlink('composer-setup.php'); }" echo PHP_EOL;
+
+#Install Composer globally
+#Move the composer.phar file to /usr/local/bin and rename it to composer for global access
+sudo php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+
+#Test the installation 
+composer
+
+---------------------------------------------------------------
+#Install Node.js
+sudo apt update
+sudo apt install nodejs
+node -v
+sudo apt install npm
+
+#Install NOde Version Manager (NVM)
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.3/install.sh | bash
+reopen you cmd terminal
+nvm install 20
+nvm use 20
+node -v
+npm -v
+
+---------------------------------------------------------------
+#In project directory
+https://github.com/craigzearfoss/portfolio.git craigzearfoss.com
+composer update
+# might require:  
+	sudo apt install php-mbstring
+	sudo apt install php-xml
+	composer global require laravel/pint
+npm init -y
+npm create vite@latest
+npm run build
+npm install bulma
+
+
+#To restart php
+ sudo systemctl restart php8.3-fpm.service
+
+
+
+
+
+
+
+
+
+
+
+sudo ufw app list
+sudo ufw allow 'Nginx HTTP'
+sudo service ufw start
+systemctl daemon-reload
+ufw status
+
+
+systemctl status nginx
+curl -4 icanhazip.com
+
+
+
+sudo chown -R $USER:www-data /var/www/craigzearfoss.com
+sudo find /var/www/craigzearfoss.com -type d -exec chmod 755 {} \;
+sudo find /var/www/craigzearfoss.com -type f -exec chmod 644 {} \;
+sudo chmod -R 775 /var/www/craigzearfoss.com/storage
+sudo chmod -R 775 /var/www/craigzearfoss.com/bootstrap/cache
